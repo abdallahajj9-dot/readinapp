@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مطالعة - قارئ المستندات</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth for DOCX -->
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f8f8f6;
+      --text: #1a1a1a;
+      --toolbar: #ffffff;
+      --toolbar-border: #e5e5e5;
+      --btn: #f0f0ee;
+      --btn-text: #444;
+      --btn-hover: #e2e2de;
+      --btn-active-bg: #4f46e5;
+      --btn-active-text: #fff;
+      --label: #888;
+      --dropzone-bg: #ffffff;
+      --dropzone-border: #ccc;
+      --badge-bg: #f0f0ee;
+      --badge-text: #555;
+      --accent: #4f46e5;
+      --scrollbar: rgba(120,120,120,0.3);
+    }
+
+    body.dark {
+      --bg: #0a0a0f;
+      --text: #e8e8f0;
+      --toolbar: #111118;
+      --toolbar-border: #2a2a3a;
+      --btn: #1e1e2e;
+      --btn-text: #aaa;
+      --btn-hover: #2a2a3a;
+      --btn-active-bg: #6366f1;
+      --btn-active-text: #fff;
+      --label: #666;
+      --dropzone-bg: #111118;
+      --dropzone-border: #333;
+      --badge-bg: #1e1e2e;
+      --badge-text: #aaa;
+      --scrollbar: rgba(180,180,220,0.2);
+    }
+
+    body.sepia {
+      --bg: #faf7f0;
+      --text: #3d2b1a;
+      --toolbar: #f5f0e8;
+      --toolbar-border: #ddd0b8;
+      --btn: #ede4d0;
+      --btn-text: #5c3d22;
+      --btn-hover: #e0d4bb;
+      --btn-active-bg: #8b5e2d;
+      --btn-active-text: #fff;
+      --label: #967a55;
+      --dropzone-bg: #faf7f0;
+      --dropzone-border: #c8b49a;
+      --badge-bg: #ede4d0;
+      --badge-text: #6b4d2e;
+      --scrollbar: rgba(140,100,60,0.3);
+    }
+
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* ══ TOOLBAR ══ */
+    #toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--toolbar);
+      border-bottom: 1px solid var(--toolbar-border);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      transition: opacity 0.4s, transform 0.4s, background 0.3s;
+    }
+    #toolbar.hidden {
+      opacity: 0;
+      transform: translateY(-100%);
+      pointer-events: none;
+    }
+
+    .toolbar-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 8px;
+    }
+    .logo span:last-child {
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+
+    button, select {
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      border: none;
+      background: var(--btn);
+      color: var(--btn-text);
+      border-radius: 10px;
+      transition: background 0.2s, color 0.2s;
+    }
+    button:hover { background: var(--btn-hover); }
+    button.active {
+      background: var(--btn-active-bg);
+      color: var(--btn-active-text);
+    }
+
+    .btn-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--toolbar-border);
+      flex-shrink: 0;
+    }
+
+    .font-size-group, .line-height-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    #font-size-display, #line-height-display {
+      font-size: 0.75rem;
+      width: 30px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--label);
+    }
+
+    select {
+      padding: 6px 10px;
+      font-size: 0.875rem;
+      appearance: none;
+    }
+
+    .theme-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    #focus-btn { margin-right: auto; }
+
+    /* File info bar */
+    #file-info {
+      display: none;
+      align-items: center;
+      gap: 16px;
+      padding: 6px 16px;
+      font-size: 0.75rem;
+      color: var(--label);
+      border-top: 1px solid var(--toolbar-border);
+    }
+    #file-info.visible { display: flex; }
+    #file-info .scroll-btns { margin-right: auto; display: flex; gap: 6px; }
+    #file-info button {
+      padding: 2px 10px;
+      font-size: 0.7rem;
+      border-radius: 6px;
+    }
+
+    /* ══ MAIN CONTENT ══ */
+    #main {
+      flex: 1;
+      overflow-y: auto;
+      max-height: calc(100vh - 90px);
+    }
+
+    /* scrollbar */
+    #main::-webkit-scrollbar { width: 7px; }
+    #main::-webkit-scrollbar-track { background: transparent; }
+    #main::-webkit-scrollbar-thumb {
+      border-radius: 99px;
+      background: var(--scrollbar);
+    }
+
+    /* ── Drop zone ── */
+    #dropzone-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 90px);
+      padding: 32px;
+    }
+
+    #dropzone {
+      cursor: pointer;
+      width: 100%;
+      max-width: 480px;
+      border-radius: 28px;
+      border: 2px dashed var(--dropzone-border);
+      background: var(--dropzone-bg);
+      padding: 72px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+    }
+    #dropzone:hover, #dropzone.dragging {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 5%, var(--dropzone-bg));
+      transform: scale(1.02);
+    }
+    #dropzone .icon { font-size: 4.5rem; user-select: none; }
+    #dropzone .label-main { font-size: 1.2rem; font-weight: 700; }
+    #dropzone .label-sub { font-size: 0.85rem; color: var(--label); }
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+    .badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      padding: 3px 12px;
+      border-radius: 99px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    /* ── Loading ── */
+    #loading {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 90px);
+      gap: 20px;
+    }
+    #loading.visible { display: flex; }
+    .spinner-wrap {
+      position: relative;
+      width: 64px;
+      height: 64px;
+    }
+    .spinner-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 4px solid transparent;
+    }
+    .spinner-ring.ping {
+      border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+      animation: ping 1.2s ease-in-out infinite;
+    }
+    .spinner-ring.spin {
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes ping {
+      0%, 100% { transform: scale(1); opacity: 0.3; }
+      50% { transform: scale(1.2); opacity: 0.1; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    #loading p { font-size: 1rem; font-weight: 500; color: var(--label); }
+
+    /* ── Error ── */
+    #error-wrap {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 90px);
+    }
+    #error-wrap.visible { display: flex; }
+    .error-box {
+      text-align: center;
+      padding: 48px;
+    }
+    .error-box .err-icon { font-size: 3rem; }
+    .error-box p { color: #ef4444; font-weight: 500; font-size: 1rem; margin: 16px 0; }
+    .error-box button {
+      padding: 10px 24px;
+      border-radius: 12px;
+      background: #ef4444;
+      color: white;
+      font-size: 0.9rem;
+    }
+    .error-box button:hover { background: #dc2626; }
+
+    /* ── Reader content ── */
+    #content-wrap {
+      display: none;
+      margin: 0 auto;
+      padding: 48px 24px;
+      max-width: 820px;
+      direction: rtl;
+    }
+    #content-wrap.visible { display: block; }
+
+    .reader-content { word-break: break-word; overflow-wrap: break-word; }
+    .reader-content p, .reader-content .pdf-page { margin-bottom: 1.4em; text-align: justify; }
+    .reader-content h1, .reader-content h2, .reader-content h3,
+    .reader-content h4, .reader-content h5 { font-weight: 700; margin-top: 1.5em; margin-bottom: 0.6em; }
+    .reader-content h1 { font-size: 1.6em; }
+    .reader-content h2 { font-size: 1.4em; }
+    .reader-content h3 { font-size: 1.2em; }
+    .reader-content ul, .reader-content ol { padding-right: 1.5em; margin-bottom: 1em; }
+    .reader-content li { margin-bottom: 0.4em; }
+    .reader-content strong, .reader-content b { font-weight: 700; }
+    .reader-content em, .reader-content i { font-style: italic; }
+    .reader-content table { width: 100%; border-collapse: collapse; margin-bottom: 1.2em; font-size: 0.9em; }
+    .reader-content th, .reader-content td { border: 1px solid currentColor; padding: 8px 12px; opacity: 0.9; }
+    .reader-content th { font-weight: 700; opacity: 1; }
+    .reader-content a { text-decoration: underline; opacity: 0.8; }
+
+    /* ── Focus hint ── */
+    #focus-hint {
+      display: none;
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      padding: 8px 18px;
+      border-radius: 99px;
+      background: rgba(0,0,0,0.5);
+      color: white;
+      font-size: 0.75rem;
+      opacity: 0.4;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    #focus-hint:hover { opacity: 0.85; }
+    #focus-hint.visible { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- ══ TOOLBAR ══ -->
+<div id="toolbar">
+  <div class="toolbar-main">
+    <!-- Logo -->
+    <div class="logo">
+      <span>📖</span>
+      <span>مطالعة</span>
+    </div>
+
+    <!-- Open File -->
+    <button class="btn-text" onclick="document.getElementById('file-input').click()">
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+      </svg>
+      فتح ملف
+    </button>
+    <input id="file-input" type="file" accept=".pdf,.doc,.docx,.txt" style="display:none" />
+
+    <div class="divider"></div>
+
+    <!-- Font Size -->
+    <div class="font-size-group">
+      <button class="btn-icon" onclick="changeFontSize(-2)" title="تصغير الخط" style="font-weight:700;font-size:0.85rem">A-</button>
+      <span id="font-size-display">22</span>
+      <button class="btn-icon" onclick="changeFontSize(2)" title="تكبير الخط" style="font-weight:700;font-size:0.85rem">A+</button>
+    </div>
+
+    <!-- Line Height -->
+    <div class="line-height-group">
+      <button class="btn-icon" onclick="changeLineHeight(-0.1)" title="تقليل المسافة">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="4" y="5" width="16" height="2" rx="1"/>
+          <rect x="4" y="11" width="16" height="2" rx="1"/>
+          <rect x="4" y="17" width="16" height="2" rx="1"/>
+        </svg>
+      </button>
+      <span id="line-height-display">1.9</span>
+      <button class="btn-icon" onclick="changeLineHeight(0.1)" title="زيادة المسافة">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="4" y="4" width="16" height="2" rx="1"/>
+          <rect x="4" y="11" width="16" height="2" rx="1"/>
+          <rect x="4" y="18" width="16" height="2" rx="1"/>
+          <rect x="7" y="6.5" width="2" height="4" rx="1"/>
+          <rect x="15" y="13.5" width="2" height="4" rx="1"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Font Family -->
+    <select id="font-select" onchange="changeFont(this.value)">
+      <option value="'Tajawal', sans-serif">تجوال</option>
+      <option value="Georgia, serif">سيريف</option>
+      <option value="'Courier New', monospace">مونو</option>
+    </select>
+
+    <div class="divider"></div>
+
+    <!-- Themes -->
+    <div class="theme-group">
+      <button class="btn-icon" id="theme-light" onclick="setTheme('light')" title="وضع النهار">☀️</button>
+      <button class="btn-icon" id="theme-dark"  onclick="setTheme('dark')"  title="الوضع الداكن">🌙</button>
+      <button class="btn-icon" id="theme-sepia" onclick="setTheme('sepia')" title="وضع السيبيا">📜</button>
+    </div>
+
+    <!-- Focus Mode -->
+    <button class="btn-icon" id="focus-btn" onclick="toggleFocus()" title="وضع التركيز" style="display:none;margin-right:auto;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m0 8v2a2 2 0 01-2 2h-2"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- File info bar -->
+  <div id="file-info">
+    <span id="file-name"></span>
+    <span id="page-count" style="display:none"></span>
+    <span id="word-count" style="display:none"></span>
+    <div class="scroll-btns">
+      <button onclick="scrollContent('top')">⬆ الأعلى</button>
+      <button onclick="scrollContent('bottom')">⬇ الأسفل</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+  <!-- Drop zone -->
+  <div id="dropzone-wrap">
+    <div id="dropzone" onclick="document.getElementById('file-input').click()">
+      <div class="icon" id="drop-icon">📁</div>
+      <div style="text-align:center">
+        <p class="label-main">اسحب الملف هنا</p>
+        <p class="label-sub">أو انقر لاختيار ملف</p>
+        <div class="badges" style="margin-top:12px">
+          <span class="badge">PDF</span>
+          <span class="badge">DOCX</span>
+          <span class="badge">DOC</span>
+          <span class="badge">TXT</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="spinner-wrap">
+      <div class="spinner-ring ping"></div>
+      <div class="spinner-ring spin"></div>
+    </div>
+    <p>جارٍ تحميل الملف...</p>
+  </div>
+
+  <!-- Error -->
+  <div id="error-wrap">
+    <div class="error-box">
+      <div class="err-icon">⚠️</div>
+      <p id="error-msg">تعذّر فتح الملف.</p>
+      <button onclick="resetReader()">حاول مرة أخرى</button>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div id="content-wrap">
+    <div class="reader-content" id="reader-content"></div>
+  </div>
+</div>
+
+<!-- Focus hint -->
+<div id="focus-hint" onclick="showToolbarTemporarily()">حرّك الماوس لإظهار القائمة</div>
+
+<script>
+  // ── PDF.js setup ──
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`;
+
+  // ── State ──
+  let fontSize = 22;
+  let lineHeight = 1.9;
+  let currentTheme = 'light';
+  let focusMode = false;
+  let focusTimer = null;
+  let hasContent = false;
+
+  // ── Theme ──
+  function setTheme(t) {
+    currentTheme = t;
+    document.body.className = t === 'light' ? '' : t;
+    ['light','dark','sepia'].forEach(name => {
+      const btn = document.getElementById('theme-' + name);
+      btn.classList.toggle('active', name === t);
+    });
+  }
+  setTheme('light');
+
+  // ── Font Size ──
+  function changeFontSize(delta) {
+    fontSize = Math.min(60, Math.max(14, fontSize + delta));
+    document.getElementById('font-size-display').textContent = fontSize;
+    document.getElementById('content-wrap').style.fontSize = fontSize + 'px';
+  }
+
+  // ── Line Height ──
+  function changeLineHeight(delta) {
+    lineHeight = Math.min(3.5, Math.max(1.2, +(lineHeight + delta).toFixed(1)));
+    document.getElementById('line-height-display').textContent = lineHeight.toFixed(1);
+    document.getElementById('content-wrap').style.lineHeight = lineHeight;
+  }
+
+  // ── Font Family ──
+  function changeFont(val) {
+    document.body.style.fontFamily = val;
+  }
+
+  // ── Focus Mode ──
+  function toggleFocus() {
+    focusMode = !focusMode;
+    document.getElementById('focus-btn').classList.toggle('active', focusMode);
+    if (focusMode) {
+      focusTimer = setTimeout(() => {
+        document.getElementById('toolbar').classList.add('hidden');
+        document.getElementById('focus-hint').classList.add('visible');
+      }, 2000);
+    } else {
+      clearTimeout(focusTimer);
+      document.getElementById('toolbar').classList.remove('hidden');
+      document.getElementById('focus-hint').classList.remove('visible');
+    }
+  }
+
+  function showToolbarTemporarily() {
+    document.getElementById('toolbar').classList.remove('hidden');
+    document.getElementById('focus-hint').classList.remove('visible');
+    clearTimeout(focusTimer);
+    if (focusMode) {
+      focusTimer = setTimeout(() => {
+        document.getElementById('toolbar').classList.add('hidden');
+        document.getElementById('focus-hint').classList.add('visible');
+      }, 3000);
+    }
+  }
+
+  document.getElementById('main').addEventListener('mousemove', () => {
+    if (focusMode) showToolbarTemporarily();
+  });
+
+  // ── Scroll ──
+  function scrollContent(dir) {
+    const el = document.getElementById('main');
+    if (dir === 'top') el.scrollTo({ top: 0, behavior: 'smooth' });
+    else el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }
+
+  // ── Drop zone drag events ──
+  const dropzone = document.getElementById('dropzone');
+
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('dragging');
+    document.getElementById('drop-icon').textContent = '📂';
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dragging');
+    document.getElementById('drop-icon').textContent = '📁';
+  });
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragging');
+    document.getElementById('drop-icon').textContent = '📁';
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file);
+  });
+
+  document.getElementById('file-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) processFile(file);
+    e.target.value = '';
+  });
+
+  // ── Reset ──
+  function resetReader() {
+    hasContent = false;
+    document.getElementById('dropzone-wrap').style.display = 'flex';
+    document.getElementById('loading').classList.remove('visible');
+    document.getElementById('error-wrap').classList.remove('visible');
+    document.getElementById('content-wrap').classList.remove('visible');
+    document.getElementById('file-info').classList.remove('visible');
+    document.getElementById('focus-btn').style.display = 'none';
+  }
+
+  function showLoading() {
+    document.getElementById('dropzone-wrap').style.display = 'none';
+    document.getElementById('loading').classList.add('visible');
+    document.getElementById('error-wrap').classList.remove('visible');
+    document.getElementById('content-wrap').classList.remove('visible');
+  }
+
+  function showError(msg) {
+    document.getElementById('error-msg').textContent = msg || 'تعذّر فتح الملف. تأكد أن الملف صحيح وغير محمي.';
+    document.getElementById('loading').classList.remove('visible');
+    document.getElementById('error-wrap').classList.add('visible');
+  }
+
+  function showContent(html, fileName, pageCount) {
+    hasContent = true;
+    document.getElementById('loading').classList.remove('visible');
+    document.getElementById('error-wrap').classList.remove('visible');
+
+    const contentWrap = document.getElementById('content-wrap');
+    contentWrap.style.fontSize = fontSize + 'px';
+    contentWrap.style.lineHeight = lineHeight;
+    contentWrap.classList.add('visible');
+
+    document.getElementById('reader-content').innerHTML = html;
+
+    // Word count
+    const words = html.replace(/<[^>]*>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+
+    // File info
+    const fileInfo = document.getElementById('file-info');
+    document.getElementById('file-name').textContent = '📄 ' + fileName;
+    const pageEl = document.getElementById('page-count');
+    const wordEl = document.getElementById('word-count');
+    if (pageCount > 0) {
+      pageEl.textContent = '📑 ' + pageCount + ' صفحة';
+      pageEl.style.display = '';
+    } else {
+      pageEl.style.display = 'none';
+    }
+    if (words > 0) {
+      wordEl.textContent = '🔤 ' + words.toLocaleString('ar') + ' كلمة';
+      wordEl.style.display = '';
+    }
+    fileInfo.classList.add('visible');
+
+    // Show focus button
+    document.getElementById('focus-btn').style.display = 'flex';
+  }
+
+  // ── Process File ──
+  async function processFile(file) {
+    showLoading();
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    try {
+      let html = '';
+      let pageCount = 0;
+
+      if (ext === 'pdf') {
+        const result = await extractPDF(file);
+        html = result.html;
+        pageCount = result.pageCount;
+      } else if (ext === 'docx' || ext === 'doc') {
+        html = await extractDOCX(file);
+      } else {
+        const text = await file.text();
+        html = '<p>' + text.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>') + '</p>';
+      }
+
+      showContent(html, file.name, pageCount);
+    } catch (e) {
+      showError('تعذّر فتح الملف. تأكد أن الملف صحيح وغير محمي.');
+      console.error(e);
+    }
+  }
+
+  async function extractPDF(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pageCount = pdf.numPages;
+    let html = '';
+    for (let i = 1; i <= pageCount; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map(item => ('str' in item ? item.str : ''))
+        .join(' ');
+      html += `<p class="pdf-page">${pageText}</p>\n`;
+    }
+    return { html, pageCount };
+  }
+
+  async function extractDOCX(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.convertToHtml({ arrayBuffer });
+    return result.value;
+  }
+</script>
+</body>
+</html>
